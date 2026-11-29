@@ -1,0 +1,7 @@
+{
+  "appId": "com.example.pumpmonitor",
+  "appName": "Pump Monitor",
+  "webDir": "www",
+  "server": { "androidScheme": "http", "cleartext": true },
+  "android": { "allowMixedContent": true }
+}

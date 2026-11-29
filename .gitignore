@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Database lokal (dibuat otomatis oleh backend)
+*.db
+*.db-wal
+*.db-shm
+
+# Node / Android
+node_modules/
+mobile-apk/android/.gradle/
+mobile-apk/android/build/
+mobile-apk/android/app/build/
+mobile-apk/android/local.properties
+mobile-apk/android/.idea/
+*.apk
+*.log
+.DS_Store

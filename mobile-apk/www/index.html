@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HMI Monitoring Pompa</title>
+<script src="chart.umd.js"></script>
+<style>
+:root{
+  --bg:#e9ebee; --panel:#f6f7f8; --text:#1d2329; --muted:#5d6670; --line:#c5cad0;
+  --ok:#2f7d52; --warn:#b58100; --crit:#c23030; --off:#7b838c; --accent:#2b6cb0;
+  --warn-bg:#f3e3b0; --crit-bg:#f1c4c4; --track:#d9dde1;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#16191c; --panel:#1f2327; --text:#e4e7ea; --muted:#9aa3ab; --line:#363c42;
+    --ok:#4fb27a; --warn:#e0b030; --crit:#ef6a6a; --off:#8a929a; --accent:#6aa6e6;
+    --warn-bg:#4a3d12; --crit-bg:#512222; --track:#2c3238;
+    color-scheme: dark;
+  }
+}
+*{box-sizing:border-box}
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "IBM Plex Sans",system-ui,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+header h1{font-size:16px;font-weight:600;margin:0}
+nav{display:flex;gap:2px;overflow-x:auto;flex:1 1 auto}
+nav a{padding:7px 14px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;white-space:nowrap}
+nav a.on{color:var(--text);border-color:var(--accent);font-weight:500}
+nav a:focus-visible,button:focus-visible,select:focus-visible,.dev:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#top{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h2{font-size:17px;font-weight:600;margin:0 0 12px}
+h3{font-size:14px;font-weight:600;margin:20px 0 8px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:14px;margin-bottom:14px}
+.badge{display:inline-block;padding:1px 9px;border-radius:2px;font-size:13px;font-weight:500;border:1px solid currentColor}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.crit{color:var(--crit)}.off{color:var(--off)}
+.b-warn{background:var(--warn-bg)}.b-crit{background:var(--crit-bg)}
+.banner{padding:9px 14px;border-radius:3px;margin-bottom:14px;border:1px solid var(--crit);background:var(--crit-bg);color:var(--text)}
+.devs{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.dev{cursor:pointer;margin:0}
+.dev:hover{border-color:var(--accent)}
+.dev .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.dev .hd b{font-size:16px}
+.row{display:grid;grid-template-columns:120px 1fr;gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.row .nm{color:var(--muted);font-size:13px}
+.val{font-size:22px;font-weight:500;line-height:1.1}
+.val small{font-size:13px;color:var(--muted);font-weight:400;margin-left:3px}
+.gauge{grid-column:1/-1;height:6px;background:var(--track);position:relative;border-radius:1px}
+.gauge i{position:absolute;top:0;bottom:0}
+.gauge u{position:absolute;top:-4px;width:3px;height:14px;background:var(--text);transform:translateX(-1px);text-decoration:none}
+.stale .val,.stale .gauge{opacity:.45}
+.meta{color:var(--muted);font-size:13px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--muted);font-size:13px}
+.tw{overflow-x:auto}
+button,select{font:inherit;padding:5px 12px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:3px;cursor:pointer}
+button.primary{border-color:var(--accent);color:var(--accent)}
+.empty{color:var(--muted);padding:12px 0}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.charts .panel{margin:0}
+.cv{height:190px;position:relative}
+.bar{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+@media (max-width:600px){.row{grid-template-columns:100px 1fr}main{padding:10px}header h1{order:1}#top{order:2;margin-left:auto}nav{order:3;flex-basis:100%}nav a{flex:1;text-align:center;padding:8px 4px}nav a span{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Pompa industri: monitoring</h1>
+  <nav aria-label="Halaman">
+    <a href="#overview" data-p="overview">Overview</a>
+    <a href="#detail" data-p="detail">Detail<span> peralatan</span></a>
+    <a href="#alarms" data-p="alarms">Alarm<span> dan event</span></a>
+    <a href="#trend" data-p="trend">Tren<span> historis</span></a>
+  </nav>
+  <div id="top"></div><button id="srv" hidden>Server</button>
+</header>
+<main id="view"></main>
+
+<script>
+const IN_APP = !!window.Capacitor || (location.hostname === "localhost" && !location.port);
+let API = IN_APP ? (localStorage.getItem("apiBase") || "")
+        : (location.protocol.startsWith("http") ? "" : "http://localhost:8000");
+function setServer(){
+  const cur = localStorage.getItem("apiBase") || "http://192.168.1.10:8000";
+  let v = prompt("Alamat backend (IP laptop dan port)", cur);
+  if(!v) return;
+  v = v.trim().replace(/\/+$/, "");
+  if(!/^https?:\/\//.test(v)) v = "http://" + v;
+  localStorage.setItem("apiBase", v); API = v; refresh();
+}
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tm = s => s ? new Date(s).toLocaleTimeString("id-ID") : "-";
+const CL = ["ok","warn","crit"], SEVT = ["Normal","Warning","Critical"];
+
+// w = batas warning, c = batas critical, d = arah (hi: naik berbahaya, lo: turun berbahaya)
+const P = [
+  {k:"temperature_c", n:"Suhu bearing",      u:"°C",   max:100, w:70,  c:85,  d:"hi"},
+  {k:"vibration_mm_s",n:"Getaran (RMS)",     u:"mm/s", max:12,  w:4.5, c:7.1, d:"hi"},
+  {k:"pressure_bar",  n:"Tekanan discharge", u:"bar",  max:6,   w:2,   c:1,   d:"lo"},
+  {k:"flow_m3h",      n:"Flow",              u:"m³/h", max:50},
+  {k:"current_a",     n:"Arus motor",        u:"A",    max:30}
+];
+const sevOf = (p, v) => p.w == null ? 0 :
+  p.d === "hi" ? (v > p.c ? 2 : v > p.w ? 1 : 0) : (v < p.c ? 2 : v < p.w ? 1 : 0);
+
+async function api(path, opt){
+  const r = await fetch(API + path, opt);
+  if(!r.ok) throw new Error(path + " " + r.status);
+  return r.json();
+}
+
+function gauge(p, v){
+  const pc = x => Math.max(0, Math.min(100, x / p.max * 100));
+  let z = "";
+  if(p.w != null){
+    if(p.d === "hi"){
+      z = `<i style="left:${pc(p.w)}%;width:${pc(p.c)-pc(p.w)}%;background:var(--warn)"></i>
+           <i style="left:${pc(p.c)}%;right:0;background:var(--crit)"></i>`;
+    } else {
+      z = `<i style="left:0;width:${pc(p.c)}%;background:var(--crit)"></i>
+           <i style="left:${pc(p.c)}%;width:${pc(p.w)-pc(p.c)}%;background:var(--warn)"></i>`;
+    }
+  }
+  return `<div class="gauge" aria-hidden="true">${z}<u style="left:${pc(v)}%"></u></div>`;
+}
+
+function connBadge(d){
+  if(d.conn_status === "ONLINE") return `<span class="badge ok">Online</span>`;
+  if(d.conn_status === "STALE")  return `<span class="badge warn b-warn">Data stale</span>`;
+  return `<span class="badge off">Offline</span>`;
+}
+function healthBadge(d){
+  const i = ["NORMAL","WARNING","CRITICAL"].indexOf(d.health_status);
+  return `<span class="badge ${CL[i]} ${i ? "b-" + CL[i] : ""}">${SEVT[i]}</span>`;
+}
+
+let sel = null, page = "overview", chartsBuilt = false, charts = {}, minutes = 10;
+
+/* ---------- Overview ---------- */
+async function pOverview(){
+  const devs = await api("/api/devices");
+  if(!devs.length){ $("#view").innerHTML = `<div class="panel empty">Belum ada perangkat. Jalankan simulator, data muncul dalam beberapa detik.</div>`; return; }
+  const alarms = await api("/api/alarms?status=ACTIVE");
+  const out = [`<h2>Overview</h2>`];
+  const crit = alarms.filter(a => a.severity === 2).length;
+  if(alarms.length) out.push(`<div class="banner" role="alert">${alarms.length} alarm belum di-acknowledge${crit ? `, ${crit} Critical` : ""}. <a href="#alarms">Buka daftar alarm</a></div>`);
+  out.push(`<div class="devs">`);
+  for(const d of devs){
+    const L = await api(`/api/devices/${encodeURIComponent(d.device_id)}/latest`);
+    const t = L.telemetry, off = d.conn_status !== "ONLINE";
+    out.push(`<section class="panel dev ${off ? "stale" : ""}" tabindex="0" role="link" data-dev="${esc(d.device_id)}" aria-label="Buka detail ${esc(d.device_id)}">
+      <div class="hd"><b>${esc(d.device_id)}</b><span>${connBadge(d)} ${healthBadge(d)}</span></div>`);
+    for(const p of P){
+      const v = t ? t[p.k] : 0, s = sevOf(p, v);
+      out.push(`<div class="row"><span class="nm">${p.n}</span><span class="val ${CL[s]}">${v.toFixed(p.k === "vibration_mm_s" || p.k === "pressure_bar" ? 2 : 1)}<small>${p.u}</small></span>${gauge(p, v)}</div>`);
+    }
+    out.push(`<div class="meta">${off ? "Data terakhir " + d.age_s + " detik lalu. Nilai di atas sudah tidak aktual." : "Update " + tm(d.last_seen_iso)} · skenario: ${esc(d.scenario)} · sumber: ${esc(d.source)}</div></section>`);
+  }
+  out.push(`</div>`);
+  $("#view").innerHTML = out.join("");
+  document.querySelectorAll(".dev").forEach(el => {
+    const go = () => { sel = el.dataset.dev; location.hash = "#detail"; };
+    el.onclick = go; el.onkeydown = e => { if(e.key === "Enter") go(); };
+  });
+}
+
+/* ---------- Detail ---------- */
+async function pDetail(){
+  const devs = await api("/api/devices");
+  if(!devs.length){ $("#view").innerHTML = `<div class="panel empty">Belum ada perangkat.</div>`; return; }
+  if(!sel || !devs.find(d => d.device_id === sel)) sel = devs[0].device_id;
+  const L = await api(`/api/devices/${encodeURIComponent(sel)}/latest`);
+  const d = L.device, t = L.telemetry;
+  const opts = devs.map(x => `<option ${x.device_id === sel ? "selected" : ""}>${esc(x.device_id)}</option>`).join("");
+  let h = `<h2>Detail peralatan</h2>
+  <div class="bar"><label>Perangkat <select id="devsel">${opts}</select></label> ${connBadge(d)} ${healthBadge(d)}</div>
+  <div class="panel"><table><tbody>
+    <tr><th>Device ID</th><td>${esc(d.device_id)}</td><th>Sumber data</th><td>${esc(d.source)}</td></tr>
+    <tr><th>Skenario aktif</th><td>${esc(d.scenario)}</td><th>Terakhir terlihat</th><td>${tm(d.last_seen_iso)} (${d.age_s} detik lalu)</td></tr>
+    <tr><th>Latensi ke backend</th><td>${t && t.latency_ms != null ? t.latency_ms.toFixed(0) + " ms" : "-"}</td><th>Timestamp data</th><td>${t ? tm(t.ts) : "-"}</td></tr>
+  </tbody></table></div>
+  <h3>Parameter</h3><div class="panel tw"><table><thead><tr><th>Parameter</th><th>Nilai</th><th>Batas warning</th><th>Batas critical</th><th>Status</th></tr></thead><tbody>`;
+  for(const p of P){
+    const v = t ? t[p.k] : 0, s = sevOf(p, v), op = p.d === "lo" ? "<" : ">";
+    h += `<tr><td>${p.n}</td><td class="val ${CL[s]}" style="font-size:16px">${v.toFixed(2)} ${p.u}</td>
+      <td>${p.w != null ? op + " " + p.w : "lihat R3"}</td><td>${p.c != null ? op + " " + p.c : "lihat R3"}</td>
+      <td><span class="${CL[s]}">${p.w != null ? SEVT[s] : "-"}</span></td></tr>`;
+  }
+  h += `</tbody></table></div><h3>Alarm aktif</h3>` + alarmTable(L.active_alarms, true);
+  $("#view").innerHTML = h;
+  $("#devsel").onchange = e => { sel = e.target.value; refresh(); };
+}
+
+/* ---------- Alarm dan event ---------- */
+function alarmTable(rows, withAck){
+  if(!rows.length) return `<div class="panel empty">Tidak ada alarm.</div>`;
+  let h = `<div class="panel tw"><table><thead><tr><th>Waktu</th><th>Perangkat</th><th>Rule</th><th>Level</th><th>Pesan</th><th>Status</th><th></th></tr></thead><tbody>`;
+  for(const a of rows){
+    const s = a.severity;
+    h += `<tr><td>${tm(a.raised_at)}</td><td>${esc(a.device_id)}</td><td>${esc(a.rule)}</td>
+      <td><span class="badge ${CL[s]} b-${CL[s]}">${esc(a.severity_name)}</span></td><td>${esc(a.message)}</td>
+      <td>${a.status === "ACKED" ? "Acknowledged " + tm(a.acked_at) : a.status === "CLEARED" ? "Selesai " + tm(a.cleared_at) : "Aktif"}</td>
+      <td>${a.status === "ACTIVE" ? `<button class="primary" data-ack="${a.id}">Acknowledge</button>` : ""}</td></tr>`;
+  }
+  return h + `</tbody></table></div>`;
+}
+async function pAlarms(){
+  const [al, ev] = await Promise.all([api("/api/alarms?limit=50"), api("/api/events?limit=60")]);
+  let h = `<h2>Alarm dan event</h2>` + alarmTable(al, true) + `<h3>Event log</h3>`;
+  if(!ev.length) h += `<div class="panel empty">Belum ada event.</div>`;
+  else {
+    h += `<div class="panel tw"><table><thead><tr><th>Waktu</th><th>Perangkat</th><th>Jenis</th><th>Keterangan</th></tr></thead><tbody>`;
+    for(const e of ev) h += `<tr><td>${tm(e.ts)}</td><td>${esc(e.device_id)}</td><td>${esc(e.type)}</td><td>${esc(e.message)}</td></tr>`;
+    h += `</tbody></table></div>`;
+  }
+  $("#view").innerHTML = h;
+}
+
+/* ---------- Tren historis ---------- */
+async function pTrend(){
+  const devs = await api("/api/devices");
+  if(!devs.length){ $("#view").innerHTML = `<div class="panel empty">Belum ada data.</div>`; chartsBuilt = false; return; }
+  if(!sel || !devs.find(d => d.device_id === sel)) sel = devs[0].device_id;
+  if(!chartsBuilt){
+    const mo = [5,10,30,60].map(m => `<option value="${m}" ${m === minutes ? "selected" : ""}>${m} menit terakhir</option>`).join("");
+    $("#view").innerHTML = `<h2>Tren historis</h2><div class="bar"><label>Perangkat <select id="devsel">${devs.map(x => `<option ${x.device_id === sel ? "selected" : ""}>${esc(x.device_id)}</option>`).join("")}</select></label>
+      <select id="mins" aria-label="Rentang waktu">${mo}</select></div><div class="charts">${P.map(p => `<section class="panel"><b>${p.n}</b> <span class="meta">(${p.u})</span><div class="cv"><canvas id="c_${p.k}"></canvas></div></section>`).join("")}</div>`;
+    $("#devsel").onchange = e => { sel = e.target.value; refresh(); };
+    $("#mins").onchange = e => { minutes = +e.target.value; refresh(); };
+    const muted = getComputedStyle(document.documentElement).getPropertyValue("--muted").trim();
+    const line = getComputedStyle(document.documentElement).getPropertyValue("--line").trim();
+    const acc = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    charts = {};
+    for(const p of P){
+      charts[p.k] = new Chart($("#c_" + p.k), {
+        type:"line",
+        data:{labels:[], datasets:[{data:[], borderColor:acc, borderWidth:1.8, pointRadius:0, tension:.2}]},
+        options:{animation:false, maintainAspectRatio:false, plugins:{legend:{display:false}},
+          scales:{x:{ticks:{color:muted, maxTicksLimit:6}, grid:{color:line}},
+                  y:{ticks:{color:muted}, grid:{color:line}, suggestedMin:0}}}
+      });
+    }
+    chartsBuilt = true;
+  }
+  const rows = await api(`/api/devices/${encodeURIComponent(sel)}/history?minutes=${minutes}`);
+  for(const p of P){
+    const c = charts[p.k];
+    c.data.labels = rows.map(r => tm(r.ts));
+    c.data.datasets[0].data = rows.map(r => r[p.k]);
+    c.update("none");
+  }
+}
+
+/* ---------- Kerangka ---------- */
+async function topbar(){
+  try{
+    const devs = await api("/api/devices");
+    const act = await api("/api/alarms?status=ACTIVE");
+    const worst = devs.some(d => d.conn_status !== "ONLINE") ? "Ada perangkat tidak online" : "Semua perangkat online";
+    $("#top").innerHTML = `<span>${worst}</span>` + (act.length ? `<span class="badge crit b-crit">${act.length} alarm aktif</span>` : "");
+  }catch(e){
+    $("#top").innerHTML = `<span class="badge crit b-crit">Backend tidak terjangkau</span>`;
+  }
+}
+let busy = false;
+async function refresh(){
+  if(busy) return; busy = true;
+  try{
+    if(page === "overview") await pOverview();
+    else if(page === "detail") await pDetail();
+    else if(page === "alarms") await pAlarms();
+    else await pTrend();
+  }catch(e){
+    $("#view").innerHTML = `<div class="panel"><b class="crit">Tidak bisa mengambil data.</b><div class="meta">Pastikan backend berjalan di ${esc(API || location.origin)}. Detail: ${esc(e.message)}</div></div>`;
+    chartsBuilt = false;
+  }
+  await topbar();
+  busy = false;
+}
+function route(){
+  page = (location.hash.slice(1) || "overview");
+  if(!["overview","detail","alarms","trend"].includes(page)) page = "overview";
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.p === page));
+  chartsBuilt = false; busy = false;
+  refresh();
+}
+document.addEventListener("click", async e => {
+  const id = e.target.dataset && e.target.dataset.ack;
+  if(!id) return;
+  e.target.disabled = true;
+  try{
+    await api(`/api/alarms/${id}/ack`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({by:"operator"})});
+  }catch(err){ /* alarm mungkin sudah selesai; tampilan diperbarui di bawah */ }
+  refresh();
+});
+if(IN_APP){ const b = $("#srv"); b.hidden = false; b.onclick = setServer; if(!API) setServer(); }
+window.addEventListener("hashchange", route);
+route();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

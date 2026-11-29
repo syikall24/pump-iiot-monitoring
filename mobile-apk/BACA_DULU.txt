@@ -1,0 +1,27 @@
+CARA MEMBUAT APK  (Pump Monitor)
+
+Yang perlu dipasang di laptop (sekali saja):
+  1. Node.js LTS   -> https://nodejs.org
+  2. Android Studio -> https://developer.android.com/studio  (ikut memasang Android SDK dan JDK)
+
+Langkah:
+  1. Buka CMD di folder ini (pump-apk), lalu jalankan:
+        npm install
+        npx cap sync android
+  2. Buka Android Studio -> Open -> pilih folder  pump-apk\android
+     Tunggu "Gradle sync" selesai (pertama kali bisa 5-15 menit, perlu internet).
+  3. Menu:  Build -> Build Bundle(s) / APK(s) -> Build APK(s)
+     Hasil: pump-apk\android\app\build\outputs\apk\debug\app-debug.apk
+  4. Kirim app-debug.apk ke HP (kabel / WhatsApp / Drive), buka, izinkan "install dari sumber tidak dikenal".
+
+Memakai aplikasi:
+  - Jalankan Mosquitto, backend (uvicorn ... --host 0.0.0.0 --port 8000) dan simulator di laptop.
+  - HP dan laptop harus di Wi-Fi yang sama.
+  - Saat pertama dibuka, aplikasi meminta alamat backend. Isi, contoh:  192.168.1.10:8000
+    (IP laptop: ketik  ipconfig  di CMD, lihat IPv4 Address).
+  - Alamat bisa diganti lewat tombol "Server" di pojok kanan atas.
+  - Jika tidak tersambung: izinkan Python di Windows Firewall (jaringan privat) untuk port 8000.
+
+Mengubah tampilan:
+  - Edit www\index.html, lalu ulangi:  npx cap sync android  dan Build APK lagi.
+    (www\index.html ini salinan dari backend\static\index.html, tapi memakai chart.js lokal.)
