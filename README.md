@@ -4,8 +4,8 @@ Proyek akhir mata kuliah **Pervasive / Ubiquitous Computing** (proyek individual
 
 Sistem monitoring kesehatan pompa industri berbasis IIoT. Data dihasilkan oleh **simulator** (bukan sensor fisik), dikirim melalui **MQTT**, diproses oleh backend (rules engine, alarm, event log), disimpan di **SQLite**, dan ditampilkan pada **HMI web** serta **aplikasi Android (APK)**. Sistem bersifat *read-only*: tidak mengendalikan peralatan.
 
-- Mahasiswa: [Nama] / [NIM]
-- Dosen: [Nama dosen]
+- Mahasiswa: Muhammad Syihan Haykal Suhadi
+- NIM: 503433011
 - Sumber data: simulator (label `SIMULATOR`)
 
 ## Arsitektur
@@ -154,4 +154,4 @@ Skenario uji dan kriteria penerimaan (AC1 sampai AC6) ada pada dokumen proposal 
 
 ## Penggunaan AI
 
-Claude (Anthropic) digunakan sebagai coding assistant untuk membantu menyusun kode backend, HMI web, aset desain, paket APK, dan dokumen. Mahasiswa menjalankan, menguji, dan bertanggung jawab atas seluruh isi proyek.
+Claude (Anthropic) digunakan sebagai coding assistant untuk membantu menyusun kode backend, HMI web, aset desain, paket APK, dan dokumen. Mahasiswa menjalankan, menguji, dan bertanggung jawab atas seluruh isi project.
